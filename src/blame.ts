@@ -3,6 +3,7 @@
 import { format, formatDistanceToNowStrict } from "date-fns";
 import { throttle } from "lodash";
 import {
+	commands,
 	type DecorationOptions,
 	type Disposable,
 	type ExtensionContext,
@@ -49,6 +50,7 @@ export class BlameProvider implements Disposable {
 	decorationType: TextEditorDecorationType;
 	highlightType: TextEditorDecorationType;
 	blames = new Map<string, BlameResult | null>();
+	wordWrapDisabledByBlame = new Set<string>();
 
 	constructor(context: ExtensionContext, git: Git) {
 		this.context = context;
@@ -86,6 +88,7 @@ export class BlameProvider implements Disposable {
 			),
 			workspace.onDidCloseTextDocument((doc) => {
 				this.blames.delete(doc.uri.toString());
+				this.wordWrapDisabledByBlame.delete(doc.uri.toString());
 			}),
 			git.api.onDidOpenRepository(() => {
 				this.refreshVisibleEditors();
@@ -211,15 +214,27 @@ export class BlameProvider implements Disposable {
 		editor.setDecorations(this.highlightType, highlights);
 	}
 
-	async toggleEditor(editor: TextEditor) {
+	toggleEditor(editor: TextEditor) {
 		const key = editor.document.uri.toString();
 		if (this.blames.has(key)) {
 			this.blames.delete(key);
 			editor.setDecorations(this.decorationType, []);
 			editor.setDecorations(this.highlightType, []);
+			// Restore word wrap state
+			if (this.wordWrapDisabledByBlame.delete(key)) {
+				commands.executeCommand("editor.action.toggleWordWrap");
+			}
 		} else {
 			this.blames.set(key, null);
 			this.refresh(editor);
+			const wrap = workspace
+				.getConfiguration("editor", editor.document)
+				.get("wordWrap");
+			if (wrap !== "off") {
+				// Disable word wrap when file blame is enabled
+				this.wordWrapDisabledByBlame.add(key);
+				commands.executeCommand("editor.action.toggleWordWrap");
+			}
 		}
 	}
 
