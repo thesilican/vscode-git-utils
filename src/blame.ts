@@ -531,7 +531,7 @@ function formatHover(
 		` [Commit](${commitHref})`;
 	if (githubUrl) {
 		const title = commit.message.split("\n")[0] ?? "";
-		const pr = title.match(/#(\d+)\b/)?.[1];
+		const pr = title.match(/\(#(\d+)\)\s*$/)?.[1];
 		links += pr
 			? ` &middot; [GitHub PR](${githubUrl}/pull/${pr} "Open PR on GitHub")`
 			: ` &middot; [GitHub Commit](${githubUrl}/commit/${hash} "Open commit on GitHub")`;
