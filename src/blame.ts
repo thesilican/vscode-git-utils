@@ -414,6 +414,12 @@ async function parseBlame(
 		summary: "",
 		filename: "",
 	};
+	const uncommitted: LineBlame = {
+		...reset,
+		hash: UNCOMMITTED,
+		author: "You",
+		summary: "Uncommitted changes",
+	};
 	// Commit headers are only emitted the first time a commit is seen
 	const headers = new Map<string, LineBlame>();
 	// Fetch commit info in parallel with the blame
@@ -481,7 +487,7 @@ async function parseBlame(
 				// Filename terminates an entry
 				const blame =
 					commit.hash === UNCOMMITTED
-						? { ...reset, hash: UNCOMMITTED }
+						? uncommitted
 						: {
 								...commit,
 								filename: match[1] ?? "",
@@ -500,7 +506,7 @@ async function parseBlame(
 			err instanceof Error &&
 			err.message.match(/fatal: no such path .+ in .+/)
 		) {
-			lines.fill({ ...reset, hash: UNCOMMITTED });
+			lines.fill(uncommitted);
 			return gatherResult();
 		}
 		throw err;
@@ -537,13 +543,12 @@ function formatAnnotation(
 	}
 	const nbsp = "\xa0";
 	const dateCut = 4;
-	if (info.hash === UNCOMMITTED) {
-		const author = "You".padEnd(authorCut, nbsp);
-		const summary = "Uncommited changes".padEnd(summaryCut + dateCut + 1, nbsp);
-		return `${author}${nbsp}${summary}`;
-	}
 	const author = truncateAndPad(info.author, authorCut, nbsp);
-	const date = truncateAndPad(shortRelativeDate(info.timestamp), dateCut, nbsp);
+	const date = truncateAndPad(
+		info.hash === UNCOMMITTED ? "" : shortRelativeDate(info.timestamp),
+		dateCut,
+		nbsp,
+	);
 	const summary = truncateAndPad(info.summary, summaryCut, nbsp);
 	return `${author}${nbsp}${summary}${nbsp}${date}`;
 }
