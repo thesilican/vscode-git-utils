@@ -193,9 +193,13 @@ export class Git implements Disposable {
 
 	async *run(
 		args: string[],
-		{ cwd, stdin }: { cwd: string; stdin?: string },
+		{
+			cwd,
+			stdin,
+			signal,
+		}: { cwd: string; stdin?: string; signal?: AbortSignal },
 	): AsyncGenerator<string> {
-		const child = spawn(this.api.git.path, args, { cwd });
+		const child = spawn(this.api.git.path, args, { cwd, signal });
 		const stderr: Buffer[] = [];
 		child.stderr.on("data", (data: Buffer) => stderr.push(data));
 		const exit = new Promise<number | null>((res, rej) => {
@@ -222,15 +226,20 @@ export class Git implements Disposable {
 		repoRoot: string,
 		file: string,
 		text: string,
-		ref?: string,
+		ref: string | undefined,
+		signal: AbortSignal,
 	): AsyncGenerator<string> {
 		// When blaming at a specific ref, git already has the file contents,
 		// otherwise we blame text contents (working tree) with HEAD
 		return ref
-			? this.run(["blame", "--incremental", ref, "--", file], { cwd: repoRoot })
+			? this.run(["blame", "--incremental", ref, "--", file], {
+					cwd: repoRoot,
+					signal,
+				})
 			: this.run(["blame", "--incremental", "--contents", "-", "--", file], {
 					cwd: repoRoot,
 					stdin: text,
+					signal,
 				});
 	}
 
